@@ -229,6 +229,47 @@ int main(void)
 	while(1) {}; //It should never get here
 }
 
+//Garantees speed values are between 0 and 255
+inline uint8_t clampSpeed(uint16_t v) {
+	return (v > 255) ? 255 : (uint8_t)v;
+}
+
+//Enum to prevent invalid values for direction
+enum Direction : uint8_t { LEFT = 0, RIGHT = 1 };
+
+//Turn function
+void Turn(Direction direction, uint16_t speedL, uint16_t speedR) {
+	uint8_t sl = clampSpeed(speedL);
+	uint8_t sr = clampSpeed(speedR);
+	if (direction == RIGHT) {
+		MotorL(FORWARD(sl));
+		MotorR(BACKWARD(sr));
+	} else { //Left
+		MotorL(BACKWARD(sl));
+		MotorR(FORWARD(sr));
+	}
+}
+
+//Stop both motors
+void Stop() {
+	MotorL(STOP);
+	MotorR(STOP);
+}
+
+//Go forward with both motors
+void Forward(uint16_t speed) {
+	uint8_t s = clampSpeed(speed);
+	MotorL(FORWARD(s));
+	MotorR(FORWARD(s));
+}
+
+//Go backward with both motors
+void Backward(uint16_t speed) {
+	uint8_t s = clampSpeed(speed);
+	MotorL(BACKWARD(s));
+	MotorR(BACKWARD(s));
+}
+
 //RTDM Real Time Decision Making
 //This function executes CSL, CPL, FDL and FAL if the conditions are met
 void RTDM() {
@@ -301,20 +342,18 @@ uint8_t CSL() {
 	switch ((dip & 0b1100) >> 2) {
 		case 0x0: //GO FORWARD (A3/B3)
 			if (millis - start < 250) {
-				MotorL(FORWARD(255));
-				MotorR(FORWARD(255));
+				Forward(250);
 				return ENDIF(CHECKALL);
 			}
 			return END; 
 			
 		case 0x1: //Omae Wa Mou Shindeiru left (A5)
 			if (millis - start < OMAE_BLIND) {
-				MotorL(FORWARD(OMAE_MIN));
-				MotorR(FORWARD(OMAE_MAX));
+				Turn(LEFT, OMAE_MIN, OMAE_MAX);
 				return NOCHECK;
 			}
 			if (millis - start < OMAE_TIME) {
-				MotorL(FORWARD(OMAE_MIN));
+				Turn(LEFT, OMAE_MIN, OMAE_MAX);
 				MotorR(FORWARD(OMAE_MAX));
 				return ENDIF(CHECKDIST);
 			}
@@ -326,13 +365,11 @@ uint8_t CSL() {
 			
 		case 0x2: //Omae Wa Mou Shindeiru Right (A1)
 			if (millis - start < OMAE_BLIND) {
-				MotorR(FORWARD(OMAE_MIN));
-				MotorL(FORWARD(OMAE_MAX));
+				Turn(RIGHT, OMAE_MIN, OMAE_MAX);
 				return NOCHECK;
 			}
 			if (millis - start < OMAE_TIME) {
-				MotorR(FORWARD(OMAE_MIN));
-				MotorL(FORWARD(OMAE_MAX));
+				Turn(RIGHT, OMAE_MIN, OMAE_MAX);
 				return ENDIF(CHECKDIST);
 			}
 			if (millis - start < OMAE_TIME + ROT_DELAY(110)) {
@@ -347,8 +384,7 @@ uint8_t CSL() {
 				return ENDIF(CHECKALL);
 			}
 			if (millis - start < ROT_DELAY(45) + 200) {
-				MotorR(STOP);
-				MotorL(STOP);
+				Stop();
 				return ENDIF(CHECKALL);
 			}
 			if (millis - start < 3*ROT_DELAY(45) + 200) {
@@ -356,8 +392,7 @@ uint8_t CSL() {
 				return ENDIF(CHECKALL);
 			}
 			if (millis - start < 3*ROT_DELAY(45) + 400) {
-				MotorR(STOP);
-				MotorL(STOP);
+				Stop();
 				return ENDIF(CHECKALL);
 			}
 			if (millis - start < 4*ROT_DELAY(45) + 400) {
@@ -379,8 +414,7 @@ void CPL() {
 	//Check the two lsb
 	switch (dip & 0b0011) {
 		case 0x0: //GO FORWARD 200
-			MotorL(FORWARD(100));
-			MotorR(FORWARD(100));
+			Forward(200);
 			break;
 			
 		case 0x1: //ZigZag
@@ -389,8 +423,7 @@ void CPL() {
 				return;
 			}
 			if (millis - start < ROT_DELAY(45) + 200) {
-				MotorL(FORWARD(100));
-				MotorR(FORWARD(100));
+				Forward(100);
 				return;
 			}
 			if (millis - start < ROT_DELAY(90) + ROT_DELAY(45) + 200) {
@@ -398,8 +431,7 @@ void CPL() {
 				return;
 			}
 			if (millis - start < ROT_DELAY(90) + ROT_DELAY(45) + 2*200) {
-				MotorL(FORWARD(100));
-				MotorR(FORWARD(100));
+				Forward(100);
 				return;
 			}
 			if (millis - start <  ROT_DELAY(90) + 2*ROT_DELAY(45) + 2*200) {
@@ -415,13 +447,11 @@ void CPL() {
 				return;
 			}
 			if (millis - start < ROT_DELAY(45) + 500) {
-				MotorL(STOP);
-				MotorR(STOP);
+				Stop();
 				return;
 			}
 			if (millis - start < ROT_DELAY(45) + 500 + 200) {
-				MotorL(FORWARD(100));
-				MotorR(FORWARD(100));
+				Forward(100);
 				return;
 			}
 			if (millis - start < ROT_DELAY(90) + ROT_DELAY(45) + 500 + 200) {
@@ -429,13 +459,11 @@ void CPL() {
 				return; 
 			}
 			if (millis - start < ROT_DELAY(90) + ROT_DELAY(45) + 200 + 2*500) {
-				MotorL(STOP);
-				MotorR(STOP);
+				Stop();
 				return;
 			}
 			if (millis - start < ROT_DELAY(90) + ROT_DELAY(45) + 2*200 + 2*500) {
-				MotorL(FORWARD(100));
-				MotorR(FORWARD(100));
+				Forward(100);
 				return;
 			}
 			if (millis - start <  ROT_DELAY(90) + 2*ROT_DELAY(45) + 2*200 + 2*500) {
@@ -453,8 +481,7 @@ void CPL() {
 
 //Fixed Defense Logic
 void FDL(uint8_t sensors) {
-	MotorL(BACKWARD(255));
-	MotorR(BACKWARD(255));
+	Backward(255);
 	_delay_ms(10);
 	while (lineCheck()) {};
 	uint16_t rotdelay = 0;
@@ -482,8 +509,7 @@ void FDL(uint8_t sensors) {
 			return; //Skip everything else
 		}
 	}
-	MotorL(STOP);
-	MotorR(STOP);
+	Stop();
 }
 
 //Fixed Attack Logic
@@ -491,16 +517,13 @@ void FAL(uint8_t sensors) {
 	do {
 		switch (sensors) {
 			case 0b01: //right detect
-			MotorL(FORWARD(255));
-			MotorR(BACKWARD(255));
+			Turn(RIGHT, 255, 255);
 			break;
 			case 0b10: //left detect
-			MotorL(BACKWARD(255));
-			MotorR(FORWARD(255));
+			Turn(LEFT, 255, 255);
 			break;
 			case 0b11: //frontal detect
-			MotorL(FORWARD(255));
-			MotorR(FORWARD(255));
+			Forward(255);
 			break;
 		}
 		sensors = distCheck();
